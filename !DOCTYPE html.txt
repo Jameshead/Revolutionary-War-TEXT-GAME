@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Revolutionary War d20 RPG</title>
+    <style>
+        body {
+            font-family: 'Georgia', serif;
+            background-color: #f4ebd9;
+            color: #2b2b2b;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+        .game-container {
+            max-width: 650px;
+            width: 100%;
+            background: #fffdf9;
+            border: 2px solid #8b7355;
+            border-radius: 8px;
+            padding: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        h1 { color: #1a2e40; text-align: center; border-bottom: 2px solid #8b7355; padding-bottom: 10px; }
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #1a2e40;
+            color: white;
+            padding: 10px 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+        }
+        .health-bar-bg {
+            width: 150px;
+            background: #555;
+            height: 18px;
+            border-radius: 9px;
+            overflow: hidden;
+        }
+        .health-bar-fill {
+            background: #4feb66;
+            height: 100%;
+            width: 100%;
+            transition: width 0.4s ease;
+        }
+        .choice-btn {
+            display: block;
+            width: 100%;
+            background: #fdf6e2;
+            border: 1px solid #c5b396;
+            padding: 12px;
+            margin: 10px 0;
+            text-align: left;
+            font-size: 15px;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        .choice-btn:hover { background: #f5e6c4; border-color: #8b7355; }
+        .action-btn {
+            display: block;
+            width: 100%;
+            background: #8b7355;
+            color: white;
+            border: none;
+            padding: 15px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 4px;
+            margin-top: 20px;
+            text-align: center;
+        }
+        .action-btn:hover { background: #1a2e40; }
+        .dice-box {
+            background: #eee7d7;
+            border: 2px dashed #8b7355;
+            padding: 15px;
+            text-align: center;
+            margin-top: 20px;
+            border-radius: 4px;
+        }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <h1>Revolutionary d20 RPG</h1>
+    
+    <div id="game-ui" class="hidden">
+        <div class="status-bar">
+            <span id="stage-location">Location</span>
+            <div style="display:flex; align-items:center; gap:10px;">
+                <span>Health: <span id="health-text">100</span>%</span>
+                <div class="health-bar-bg"><div id="health-fill" class="health-bar-fill"></div></div>
+            </div>
+        </div>
+
+        <div id="narrative-box"></div>
+        <div id="choices-box"></div>
+        
+        <button id="roll-btn" class="action-btn hidden">🎲 Roll d20</button>
+        
+        <div id="result-box" class="dice-box hidden"></div>
+        <button id="next-btn" class="action-btn hidden">Advance Forward</button>
+    </div>
+
+    <div id="start-screen">
+        <p style="font-size:18px; text-align:center;">Test your strategic historical knowledge to survive the crucial campaigns of the American Revolution using a classic d20 ruleset.</p>
+        <button class="action-btn" onclick="startGame()">Begin Campaign</button>
+    </div>
+</div>
+
+<script>
+    let health = 100;
+    let currentStage = 0;
+    let selectedModifier = 0;
+    let selectedResolution = "";
+
+    const stages = [
+        {
+            title: "1776: Evacuation of New York",
+            dc: 12,
+            desc: "General Washington's army is trapped in Brooklyn. Redcoats are closing in fast from all sides. How do you plan to escape?",
+            choices: [
+                { text: "Try to swim across the East River during the daylight.", mod: -3, res: "Disadvantage! Exposed to heavy river currents and British sniper fire in broad daylight." },
+                { text: "Muffle oars with rags and row silently under cover of night and fog.", mod: 5, res: "Advantage! Perfect historical stealth execution. You stay completely hidden." },
+                { text: "Stand your ground and fight the incoming British navy fleet directly.", mod: -8, res: "Critical Disadvantage! The Royal Navy outguns you 10-to-1. You are walking into a meat grinder." }
+            ]
+        },
+        {
+            title: "Winter 1777: Valley Forge Outbreak",
+            dc: 14,
+            desc: "A devastating smallpox outbreak is tearing through the freezing winter camp. What is your plan of action?",
+            choices: [
+                { text: "Ignore the outbreak entirely and stick strictly to your daily tasks.", mod: -5, res: "Disadvantage! Highly contagious conditions spread instantly through the cramped log huts." },
+                { text: "Wash your hands more often in the freezing river waters.", mod: 1, res: "Slight Advantage! Good general hygiene helps, but germ theory doesn't exist yet and this won't stop smallpox." },
+                { text: "Undergo variolation (place live smallpox pus into a small scratch on your arm).", mod: 10, res: "Massive Advantage! You undergo Washington's mandated inoculation. After a brief controlled sickness, you gain total immunity." },
+                { text: "Desert the army and run away into the surrounding woods.", mod: -12, res: "Critical Disadvantage! Extremely high risk of getting caught by camp scouts. Desertion is punishable by execution." }
+            ]
+        },
+        {
+            title: "December 1776: The Battle of Trenton",
+            dc: 10,
+            desc: "You are crossing the frozen, ice-choked Delaware River on Christmas night. How will your regiment strike?",
+            choices: [
+                { text: "March quietly through the raging blizzard to catch the garrison sleeping.", mod: 6, res: "Advantage! Your midnight march catches the Hessian garrison completely off-guard while sleeping off holiday celebrations." },
+                { text: "Wait until sunrise so your regiment can form clean firing lines.", mod: -4, res: "Disadvantage! Waiting until morning gives up your absolute best tactical advantage. The enemy has time to form defensive rows." },
+                { text: "Fire an initialization warning shot and demand their immediate honorable surrender.", mod: -6, res: "Critical Disadvantage! You alert the entire garrison before getting into position, giving them time to grab their weapons." }
+            ]
+        },
+        {
+            title: "1781: Siege of Yorktown",
+            dc: 15,
+            desc: "The final showdown. Your regiment must storm the critical fortifications of Redoubt #10 at midnight. How do you approach?",
+            choices: [
+                { text: "Sprint toward the fort layout with loaded muskets ready to return fire.", mod: -2, res: "Disadvantage! An accidental musket discharge rings out early in the dark, completely blowing your element of stealth surprise." },
+                { text: "Unload all muskets and charge the walls using only fixed bayonets.", mod: 7, res: "Advantage! Absolute tactical silence. Alexander Hamilton's actual historic orders catch the guards completely off guard." },
+                { text: "Coordinate your infantry charge with a simultaneous heavy artillery blast.", mod: 3, res: "Mixed Advantage! The heavy shells suppress the enemy defenders, but alert them exactly where you are rushing." }
+            ]
+        }
+    ];
+
+    function startGame() {
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('game-ui').classList.remove('hidden');
+        loadStage();
+    }
+
+    function loadStage() {
+        document.getElementById('result-box').classList.add('hidden');
+        document.getElementById('next-btn').classList.add('hidden');
+        document.getElementById('roll-btn').classList.add('hidden');
+        
+        let stage = stages[currentStage];
+        document.getElementById('stage-location').innerText = stage.title;
+        document.getElementById('narrative-box').innerHTML = `<p style='font-size:16px; line-height:1.5;'>${stage.desc}</p><p><strong>Target: DC ${stage.dc}</strong></p>`;
+        
+        let choicesHtml = "";
+        stage.choices.forEach((c, idx) => {
+            choicesHtml += `<button class="choice-btn" onclick="selectChoice(${c.mod}, '${c.res.replace(/'/g, "\\'")}')">${idx+1}: ${c.text}</button>`;
+        });
+        document.getElementById('choices-box').innerHTML = choicesHtml;
+    }
+
+    function selectChoice(mod, res) {
+        selectedModifier = mod;
+        selectedResolution = res;
+        document.getElementById('roll-btn').classList.remove('hidden');
+    }
+
+    document.getElementById('roll-btn').onclick = function() {
+        this.classList.add('hidden');
+        document.getElementById('choices-box').innerHTML = "";
+        
+        let stage = stages[currentStage];
+        let baseRoll = Math.floor(Math.random() * 20) + 1;
+        let total = baseRoll + selectedModifier;
+        let success = total >= stage.dc;
+        
+        let modText = selectedModifier >= 0 ? `+${selectedModifier}` : `${selectedModifier}`;
+        let resultHtml = `<p><em>${selectedResolution}</em></p><hr/>`;
+        resultHtml += `<h3>d20 Roll: ${baseRoll} (${modText} Mod) = Total Check: ${total}</h3>`;
+        
+        if(success) {
+            resultHtml += `<h2 style='color:green;'>🟢 SUCCESS (Passed DC ${stage.dc})</h2>`;
+        } else {
+            resultHtml += `<h2 style='color:red;'>🔴 FAILURE (Missed DC ${stage.dc})</h2>`;
+            let damage = currentStage === 1 ? 50 : 35; 
+            health -= damage;
+            if(health < 0) health = 0;
+            updateHealthVisual();
+        }
+        
+        document.getElementById('result-box').innerHTML = resultHtml;
+        document.getElementById('result-box').classList.remove('hidden');
+        document.getElementById('next-btn').classList.remove('hidden');
+    };
+
+    function updateHealthVisual() {
+        document.getElementById('health-text').innerText = health;
+        document.getElementById('health-fill').style.width = health + "%";
+        if(health < 40) document.getElementById('health-fill').style.backgroundColor = "red";
+    }
+
+    document.getElementById('next-btn').onclick = function() {
+        if(health <= 0) {
+            showEndScreen(false);
+            return;
+        }
+        currentStage++;
+        if(currentStage >= stages.length) {
+            showEndScreen(true);
+        } else {
+            loadStage();
+        }
+    };
+
+    function showEndScreen(isWin) {
+        document.getElementById('result-box').classList.add('hidden');
+        document.getElementById('next-btn').classList.add('hidden');
+        document.getElementById('stage-location').innerText = isWin ? "Victory" : "Defeat";
+        
+        if(isWin) {
+            document.getElementById('narrative-box').innerHTML = `<h2>🎉 Huzzah! You Won!</h2><p>You survived the key campaigns of the American Revolution with ${health}% health remaining! The Treaty of Paris is signed, and independence is secure.</p>`;
+        } else {
+            document.getElementById('narrative-box').innerHTML = `<h2>💀 Game Over</h2><p>Your soldier succumbed to injuries or illness during the brutal campaigns. Your sacrifice will not be forgotten by the young nation.</p>`;
+        }
+        document.getElementById('choices-box').innerHTML = `<button class="action-btn" onclick="window.location.reload()">Try Again</button>`;
+    }
+</script>
+</body>
+</html>
